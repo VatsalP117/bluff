@@ -9,7 +9,7 @@
 set -e
 cd "${0:h}/.."
 S=${BLUFF_SESSION:-bluff}
-py() { print -r -- "$1" | colab exec -s $S --timeout ${2:-60} 2>/dev/null; }
+py() { print -r -- "$1" | colab exec -s $S --timeout ${2:-60} 2>/dev/null | { grep -v "^\[colab\]" || true } | sed "/^$/d"; }
 sh_() { py "import subprocess;print(subprocess.run(['bash','-c',$(python3 -c 'import sys;print(repr(sys.argv[1]))' "$1")],capture_output=True,text=True,cwd='/content/bluff').stdout,flush=True)" ${2:-60}; }
 case $1 in
   setup)

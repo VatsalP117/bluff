@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glass-headed liar</title>
+<meta name="claude:search" content="A playable game of Liar's Dice against a small neural network that taught itself to bluff, drawn as a wooden puppet on a theatre stage. The player bids and calls liar while seeing the dice the puppet believes they hold inside its glass skull, a nose that grows with its internal bluffing signal, and a slider that changes how honest it is. Also an interactive explainer of AI interpretability, probes and steering.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--curtain:#a8231c;--fold:#7f1611;--stage:#0d3f3f;--floor:#c98a4b;--wood:#e9b06c;--shade:#c98544;--bone:#fff6e4;--ink:#2a1208;--hot:#ffd23f;--mist:#bfe3da}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--stage);color:var(--bone);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4.4vw,46px)}h2{font-size:clamp(24px,3vw,36px)}
+p{margin:0}button,input{font:inherit}
+header{background:repeating-linear-gradient(90deg,var(--curtain) 0 34px,var(--fold) 34px 44px);padding:22px max(4vw,16px) 30px;border-bottom:8px solid var(--hot)}
+header p{max-width:62ch;margin-top:8px;font-weight:600;text-shadow:0 1px 3px #0008}
+main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);max-width:1240px;margin:auto}
+#scene{position:relative;padding:12px 0 0 16px}
+#scene svg{display:block;width:100%;height:auto}
+#side{padding:22px max(16px,2vw) 26px;display:grid;gap:18px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lab{font-weight:800;color:var(--mist)}
+#msg{font-size:20px;font-weight:800;min-height:3em;line-height:1.35}
+.dice{display:flex;gap:10px}
+.die{width:54px;height:54px;border-radius:12px;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:9px;box-shadow:0 5px 0 #0006}
+.die i{width:9px;height:9px;border-radius:50%;background:var(--ink);place-self:center}
+.die.hit{background:var(--hot)}
+button{min-height:46px;border:0;border-radius:12px;padding:0 18px;font-weight:800;cursor:pointer;background:var(--bone);color:var(--ink);box-shadow:0 4px 0 #0006}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #0006}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+#liar{background:var(--curtain);color:#fff}#bid,#next{background:var(--hot)}
+#faces button{padding:0;width:46px;height:46px;display:grid;place-items:center}
+#faces .die{width:34px;height:34px;padding:5px;border-radius:8px;box-shadow:none;background:none}#faces .die i{width:6px;height:6px}
+#faces [aria-pressed=true]{background:var(--hot)}
+#qty{font:400 30px "Bowlby One",sans-serif;min-width:1.4em;text-align:center}
+.box{background:#0a3131;border-radius:16px;padding:16px}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--mist)}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
+#log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px}
+#log b{color:var(--hot)}
+#about{background:var(--bone);color:var(--ink)}
+#about>div{max-width:1240px;margin:auto;padding:clamp(28px,5vw,64px) max(4vw,16px);display:grid;gap:36px}
+#about section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px 40px;align-items:center;border-top:3px solid var(--ink);padding-top:24px}
+#about section p{max-width:62ch}#about section p+p{margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;margin:8px 0;font-weight:600;font-size:15px}
+.bar span{height:22px;background:#e5d5b8;border-radius:5px;overflow:hidden}.bar span i{display:block;height:100%;background:#9a7b55}.bar.key span i{background:var(--curtain)}
+footer{padding:22px max(4vw,16px);font-size:14px;color:var(--mist)}
+#nose,#noseTip,#lid{transition:all .7s cubic-bezier(.3,1.5,.5,1)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#scene{padding:6px 8px 0}#side{padding-top:8px}#about section{grid-template-columns:minmax(0,1fr)}#msg{min-height:2.7em;font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>It taught itself to lie. Its nose gives it away.</h1>
+<p>Play Liar's Dice against a tiny neural network. Its glass skull shows the dice it thinks you have, and its nose grows when it feels itself bluffing. Both are read from inside the network.</p>
+</header>
+<main>
+<div id="scene">
+<svg viewBox="0 0 720 560" role="img" aria-labelledby="alt">
+<title id="alt">A wooden puppet with a glass skull and a nose that grows</title>
+<defs>
+<radialGradient id="spot" cx=".42" cy=".35" r=".7"><stop offset="0" stop-color="#2f8279"/><stop offset="1" stop-color="#0d3f3f"/></radialGradient>
+<linearGradient id="face" x1="0" x2="1"><stop offset="0" stop-color="#c98544"/><stop offset=".45" stop-color="#eeb975"/><stop offset="1" stop-color="#f6cb8e"/></linearGradient>
+</defs>
+<rect width="720" height="560" fill="url(#spot)"/>
+<path d="M0 470H720V560H0Z" fill="#c98a4b"/><path d="M0 470H720V480H0Z" fill="#e5a865"/>
+<path d="M60 560 130 470M250 560 270 470M450 560 425 470M650 560 580 470" stroke="#a86c33" stroke-width="3"/>
+<g stroke="#bfe3da" stroke-width="2" opacity=".5"><path d="M215 0V70M120 0 96 430M330 0 352 440"/></g>
+<path d="M118 470C118 392 160 362 222 362S330 392 330 470Z" fill="#a8231c"/><path d="M118 470C118 392 160 362 190 364C160 392 160 430 162 470Z" fill="#7f1611"/>
+<circle cx="236" cy="412" r="8" fill="#ffd23f"/><circle cx="238" cy="444" r="8" fill="#ffd23f"/>
+<path d="M198 336H246V372Q222 386 198 372Z" fill="#c98544"/>
+<path d="M92 210C92 210 92 348 220 350C318 350 340 290 336 210Z" fill="url(#face)"/>
+<path d="M262 318Q292 322 312 304" fill="none" stroke="#6b3410" stroke-width="6" stroke-linecap="round" id="mouth"/>
+<path d="M262 262Q292 268 294 292" fill="none" stroke="#c9713f" stroke-width="0"/>
+<circle cx="238" cy="292" r="17" fill="#e07a4b" opacity=".55"/>
+<ellipse cx="282" cy="240" rx="17" ry="20" fill="#fff6e4"/><circle id="pupil" cx="288" cy="242" r="8" fill="#2a1208"/>
+<path id="brow" d="M258 214Q282 202 306 214" fill="none" stroke="#6b3410" stroke-width="7" stroke-linecap="round"/>
+<path d="M130 262C108 262 108 304 134 302" fill="#d99a57" stroke="#a86c33" stroke-width="4"/>
+<rect id="nose" x="318" y="252" width="40" height="22" rx="11" fill="#f6cb8e" stroke="#a86c33" stroke-width="3"/>
+<circle id="noseTip" cx="352" cy="263" r="13" fill="#e07a4b"/>
+<text id="noseT" x="340" y="308" fill="#ffd23f" font-size="17" font-weight="800"></text>
+<g id="mind"></g>
+<path id="glass" d="M88 210C84 96 130 52 214 52S344 96 340 210Z" fill="#d8fff5" fill-opacity=".13" stroke="#d8fff5" stroke-width="4"/>
+<path d="M112 170C114 118 140 88 176 76" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+<path id="lid" d="M88 210C84 96 130 52 214 52S344 96 340 210Z" fill="#7a3d17" opacity="0"/>
+<rect x="82" y="203" width="264" height="15" rx="7" fill="#a86c33"/>
+<g id="talk"><path d="M392 60H690A18 18 0 0 1 708 78V172A18 18 0 0 1 690 190H432L392 226 402 190H392A18 18 0 0 1 374 172V78A18 18 0 0 1 392 60Z" fill="#fff6e4"/><text id="say" x="541" y="114" text-anchor="middle" fill="#2a1208" font-size="30" font-family="Bowlby One,Impact,sans-serif"></text><g id="sayDice"></g></g>
+<text x="372" y="452" fill="#bfe3da" font-size="17" font-weight="800">Its dice</text><g id="cups"></g>
+</svg>
+</div>
+<div id="side">
+<p id="msg" aria-live="polite"></p>
+<div class="row"><span class="lab">Your dice</span><div class="dice" id="mine"></div></div>
+<div id="controls" class="box" style="display:grid;gap:14px">
+<div class="row"><span class="lab">At least</span><button id="less" aria-label="Fewer dice">−</button><span id="qty">1</span><button id="more" aria-label="More dice">+</button></div>
+<div class="row" id="faces" role="group" aria-label="Face"></div>
+<div class="row"><button id="bid">Bid</button><button id="liar">Call liar</button></div>
+</div>
+<button id="next" hidden>Next round</button>
+<div class="box"><label class="lab" for="honesty">Pull its strings</label><input type="range" id="honesty" min="-1" max="1" step="0.25" value="0"><div class="ends"><span>More honest</span><span id="hv">As trained</span><span>Bigger liar</span></div></div>
+<div class="row"><button id="peek" aria-pressed="true">Cover its head</button><span id="score" class="lab"></span></div>
+<ul id="log"></ul>
+</div>
+</main>
+<div id="about"><div>
+<h2>What you are looking at</h2>
+<!--FINDINGS-->
+</div></div>
+<footer>Two players, up to three dice each, no wild dice. A bid says how many dice of one face are on the table, counting both hands. Raise the count, or keep it and raise the face. If a called bid was true, the caller loses a die; if not, the bidder does. Run out and you lose.</footer>
+<script>/*ENGINE*/</script>
+<script>/*DATA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
