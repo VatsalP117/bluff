@@ -5,3 +5,4 @@ runs/
 solver/bin/
 *.bin
 .DS_Store
+web/dist/
