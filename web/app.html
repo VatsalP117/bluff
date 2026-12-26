@@ -39,6 +39,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-of
 .box{background:#0a3131;border-radius:16px;padding:16px}
 input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}
 .ends{display:flex;justify-content:space-between;font-size:14px;color:var(--mist)}
+#sniff{display:flex;align-items:center;gap:16px;width:100%;padding:14px 16px;text-align:left;border-radius:16px;background:#0a3131;color:var(--bone);border:3px solid var(--hot);box-shadow:none}
+#sniff b{display:block;font:400 22px/1.15 "Bowlby One",Impact,sans-serif;color:var(--hot)}#sniff small{display:block;font-size:15px;font-weight:600;line-height:1.35;margin-top:4px;min-height:2.7em}
+#sniff i{flex:none;width:68px;height:38px;border-radius:19px;background:#47696a;position:relative;transition:background .2s}#sniff i::after{content:"";position:absolute;left:4px;top:4px;width:30px;height:30px;border-radius:50%;background:var(--bone);transition:transform .2s}
+#sniff[aria-checked=true] i{background:var(--hot)}#sniff[aria-checked=true] i::after{transform:translateX(30px);background:var(--ink)}
 #log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
 #log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px}
 #log b{color:var(--hot)}
@@ -57,7 +61,7 @@ footer{padding:22px max(4vw,16px);font-size:14px;color:var(--mist)}
 <body>
 <header><div>
 <div><h1>It taught itself to lie. Its nose gives it away.</h1>
-<p>Play Liar's Dice against a tiny neural network. Its glass skull shows how much it believes you. Its nose grows when it's bluffing. Both are read from inside the network, not from its dice.</p></div>
+<p>Play Liar's Dice against a tiny neural network. Its glass skull shows how much it believes you. Its nose grows when it's bluffing, but it stays hidden until you choose to look. Both are read from inside the network, not from its dice.</p></div>
 <ul><li>A bid is a claim about all the dice on the table, yours and its. “Two 5s” means at least two 5s.</li><li>Each bid must have more dice, or the same number of a higher face.</li><li>Don't believe a bid? Call liar. If the bid was true, the caller loses a die. If not, the bidder does.</li></ul>
 </div></header>
 <main>
@@ -96,6 +100,7 @@ footer{padding:22px max(4vw,16px);font-size:14px;color:var(--mist)}
 </div>
 <div id="side">
 <p id="msg" aria-live="polite"></p>
+<button id="sniff" role="switch" aria-checked="false" aria-labelledby="sniffL" aria-describedby="sniffT"><i></i><span><b id="sniffL">Show its nose</b><small id="sniffT"></small></span></button>
 <div class="row"><span class="lab">Your dice</span><div class="dice" id="mine"></div></div>
 <div id="controls" class="box" style="display:grid;gap:14px">
 <div class="row"><span class="lab">At least</span><button id="less" aria-label="Fewer dice">−</button><span id="qty">1</span><button id="more" aria-label="More dice">+</button></div>

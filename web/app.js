@@ -10,7 +10,7 @@
   const roll = n => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)).sort();
   const dot = (w, x) => { let s = w[x.length]; for (let i = 0; i < x.length; i++) s += w[i] * x[i]; return 1 / (1 + Math.exp(-s)); };
 
-  let nYou = 3, nIt = 3, you, it, starter = Math.random() < 0.5 ? 0 : 1, bids, turn, over, trust, judged, nose, noses, open = true, wins = [0, 0], q = 1, f = 1, busy = 0, seat;
+  let nYou = 3, nIt = 3, you, it, starter = Math.random() < 0.5 ? 0 : 1, bids, turn, over, trust, judged, nose, noses, open = true, sniff = false, wins = [0, 0], q = 1, f = 1, busy = 0, seat;
   const last = () => (bids.length ? bids[bids.length - 1] : -1), total = () => nYou + nIt;
   const who = i => (starter + i) % 2; // 0 = you, 1 = the puppet
 
@@ -90,9 +90,11 @@
         `<text x="214" y="158" text-anchor="middle" font-size="34" font-family="Bowlby One,Impact,sans-serif" fill="${trust < 0.5 ? "#ffd23f" : "#fff6e4"}">${pct(trust)}</text><text x="214" y="184" text-anchor="middle" font-size="16" font-weight="800" fill="#fff6e4">sure that's true</text>`;
     }
     $("lid").setAttribute("opacity", open ? 0 : 1); $("mind").setAttribute("opacity", open ? 1 : 0);
-    const showNose = open && nose > 0, len = 34 + (showNose ? nose * 250 : 0);
+    const showNose = sniff && nose > 0, len = 34 + (showNose ? nose * 250 : 0);
     $("nose").setAttribute("width", len); $("noseTip").setAttribute("cx", 318 + len);
-    $("noseT").textContent = showNose ? `Feels like a bluff: ${pct(nose)}` : "";
+    $("noseT").textContent = showNose ? `Feels like a bluff: ${pct(nose)}` : sniff ? "" : "Nose hidden";
+    $("sniff").setAttribute("aria-checked", sniff);
+    $("sniffT").textContent = !sniff ? "Hidden. Guess for yourself, or switch it on to see when it's bluffing." : showNose ? `This bid feels like a bluff: ${pct(nose)}` : "On. It grows after each of its bids if it's bluffing.";
     $("pupil").setAttribute("cx", turn === 0 ? 290 : 280); $("brow").setAttribute("d", turn === 1 && !over ? "M258 206Q282 200 306 216" : "M258 214Q282 202 306 214");
     const said = over && over.by === 1 ? "Liar!" : [...bids].map((x, i) => (who(i) ? x : null)).filter(x => x !== null).pop();
     $("talk").style.display = said === undefined ? "none" : "";
@@ -114,6 +116,7 @@
   $("liar").onclick = () => call(0);
   $("next").onclick = next;
   $("peek").onclick = () => { open = !open; $("peek").setAttribute("aria-pressed", open); $("peek").textContent = open ? "Cover its head" : "Open its head"; draw(); };
+  $("sniff").onclick = () => { sniff = !sniff; draw(); };
   $("honesty").oninput = () => {
     label();
     if (!over) { rebuild(); if (turn === 1) think(); draw(); }
