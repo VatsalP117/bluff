@@ -42,6 +42,11 @@ def hands(n):
     return np.array(counts, np.int32), np.array(probs, np.float64)
 
 
+def hand_rows(n):
+    """The hands of hands(n) as the network sees them: ascending faces, then 0 for missing dice."""
+    return np.array([np.pad(np.repeat(np.arange(1, FACES + 1), c), (0, MAX_DICE - n)) for c in hands(n)[0]])
+
+
 def bid_true(b, counts_a, counts_b):
     q, f = bid_parts(b)
     return int(counts_a[f - 1] + counts_b[f - 1]) >= q

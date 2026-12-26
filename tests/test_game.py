@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from bluff.game import LIAR, bid_index, bid_true, hands, legal_mask, policy_layout
+from bluff.game import LIAR, bid_index, bid_true, hand_rows, hands, legal_mask, policy_layout
 
 SOLVE = Path(__file__).parents[1] / "solver/bin/solve"
 
@@ -56,14 +56,10 @@ def test_cfr_beats_uniform(tmp_path):
     assert solve("cfr", 1, 1, 2000, tmp_path / "s")["exploitability"] < 0.002
 
 
-def test_eval_uses_training_hand_layout():
-    """Regression: the evaluator once padded missing dice on the wrong side."""
+def test_dealt_hands_use_the_shared_layout():
+    """Regression: the evaluator once padded missing dice on the other side from training."""
     from bluff.train import deal
 
-    d = deal(np.random.default_rng(0), np.full(200, 2))
-    assert (d[:, 2] == 0).all() and (d[:, 0] > 0).all() and (d[:, 0] <= d[:, 1]).all()
-    import inspect
-
-    from bluff import train
-
-    assert "(0, MAX_DICE - n)" in inspect.getsource(train.evaluate_exact)
+    for n in (1, 2, 3):
+        dealt = {tuple(x) for x in deal(np.random.default_rng(0), np.full(5000, n))}
+        assert dealt == {tuple(x) for x in hand_rows(n)}

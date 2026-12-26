@@ -18,7 +18,7 @@ import mlx.optimizers as optim
 import numpy as np
 from mlx.utils import tree_map
 
-from .game import LIAR, MAX_DICE, N_ACTIONS, hands, legal_mask, policy_layout
+from .game import LIAR, MAX_DICE, N_ACTIONS, hand_rows, legal_mask, policy_layout
 from .model import DIE, MINE, ODIE, PREFIX, THEIRS, Net, policy_tokens
 
 ROOT = Path(__file__).parents[1]
@@ -95,7 +95,7 @@ def evaluate_exact(net, n0, n1, tag="eval"):
     off, last, n_act, player = policy_layout(n0, n1)
     out = np.zeros(off[-1], np.float32)
     pop = np.array([bin(m).count("1") for m in range(1 << B)])
-    faces = [np.array([np.pad(np.repeat(np.arange(1, 7), c), (0, MAX_DICE - n)) for c in hands(n)[0]]) for n in (n0, n1)]
+    faces = [hand_rows(n0), hand_rows(n1)]
     n = (n0, n1)
     for t in range(B + 1):
         ms = np.nonzero(pop == t)[0]
