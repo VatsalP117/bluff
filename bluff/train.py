@@ -95,7 +95,7 @@ def evaluate_exact(net, n0, n1, tag="eval"):
     off, last, n_act, player = policy_layout(n0, n1)
     out = np.zeros(off[-1], np.float32)
     pop = np.array([bin(m).count("1") for m in range(1 << B)])
-    faces = [np.array([np.pad(np.repeat(np.arange(1, 7), c), (MAX_DICE - n, 0)) for c in hands(n)[0]]) for n in (n0, n1)]
+    faces = [np.array([np.pad(np.repeat(np.arange(1, 7), c), (0, MAX_DICE - n)) for c in hands(n)[0]]) for n in (n0, n1)]
     n = (n0, n1)
     for t in range(B + 1):
         ms = np.nonzero(pop == t)[0]

@@ -54,3 +54,16 @@ def test_cfr_beats_uniform(tmp_path):
     uniform(1, 1, tmp_path / "u")
     assert solve("br", 1, 1, tmp_path / "u")["exploitability"] > 0.3
     assert solve("cfr", 1, 1, 2000, tmp_path / "s")["exploitability"] < 0.002
+
+
+def test_eval_uses_training_hand_layout():
+    """Regression: the evaluator once padded missing dice on the wrong side."""
+    from bluff.train import deal
+
+    d = deal(np.random.default_rng(0), np.full(200, 2))
+    assert (d[:, 2] == 0).all() and (d[:, 0] > 0).all() and (d[:, 0] <= d[:, 1]).all()
+    import inspect
+
+    from bluff import train
+
+    assert "(0, MAX_DICE - n)" in inspect.getsource(train.evaluate_exact)

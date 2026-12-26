@@ -57,7 +57,7 @@ class Net(nn.Module):
 
 
 def policy_tokens(own, n_own, n_opp, bids, seat):
-    """own: [N,3] sorted faces (0 = none); bids: [N,T] indices (any value where padded); seat: 0 if this player opened."""
+    """own: [N,3] faces in ascending order, then 0 for missing dice; bids: [N,T] indices (any value where padded); seat: 0 if this player opened."""
     N, T = bids.shape
     out = np.empty((N, PREFIX + T), np.int32)
     out[:, 0] = COUNTS + (n_own - 1) * 3 + n_opp - 1

@@ -113,7 +113,7 @@
   class Seat {
     constructor(net, dice, nOpp, seat, steer) {
       Object.assign(this, { net, dice, seat, steer, total: dice.length + nOpp, last: -1, t: 0, st: net.start() });
-      const own = [...Array(MAX_DICE - dice.length).fill(0), ...dice.slice().sort((a, b) => a - b)];
+      const own = [...dice.slice().sort((a, b) => a - b), ...Array(MAX_DICE - dice.length).fill(0)];
       this.feed((dice.length - 1) * 3 + nOpp - 1);
       own.forEach(f => this.feed(DIE + f));
     }
