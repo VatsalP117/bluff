@@ -4,3 +4,4 @@ solver/bin/solve: solver/solve.cpp
 
 test: solver/bin/solve
 	uv run python -m pytest -q
+	node --test tests/*.test.js
