@@ -1,6 +1,7 @@
 // Exact tools for two-player Liar's Dice.
 //   solve cfr N0 N1 ITERS OUT   run CFR+, write the average policy, print its exploitability
 //   solve br  N0 N1 POLICY      exact best responses against a policy file
+//   solve vs  N0 N1 POL0 POL1   exact expected payoff to player 0 when POL0 plays POL1
 // Player 0 (N0 dice) bids first. Payoffs are +1/-1. Policy layout: see game.policy_layout.
 #include <algorithm>
 #include <array>
@@ -115,6 +116,25 @@ void best(uint32_t mask, int last, int pl, int me, const Vec& opp, Vec& out) {
   }
 }
 
+// Expected payoff to player 0 when `pol` plays seat 0 and `avg` plays seat 1.
+double versus(uint32_t mask, int last, int pl, const Vec& r0, const Vec& r1) {
+  int A = nact(last), n = H[pl];
+  const float* P = &(pl == 0 ? pol : avg)[off[mask]];
+  double ev = 0;
+  Vec nx, v;
+  for (int a = 0; a < A; a++) {
+    double s = 0;
+    for (int h = 0; h < n; h++) s += nx[h] = (pl == 0 ? r0 : r1)[h] * P[h * A + a];
+    if (s == 0) continue;
+    const Vec &x = pl == 0 ? nx : r0, &y = pl == 0 ? r1 : nx;
+    if (last >= 0 && a == A - 1) {
+      showdown(0, pl, last, y, v);
+      for (int h = 0; h < H[0]; h++) ev += x[h] * v[h];
+    } else ev += versus(mask | (1u << (last + 1 + a)), last + 1 + a, 1 - pl, x, y);
+  }
+  return ev;
+}
+
 void report() {
   double br[2];
   for (int me = 0; me < 2; me++) {
@@ -139,12 +159,19 @@ int main(int c, char** v) {
     off[m + 1] = off[m] + int64_t(nact(last)) * H[__builtin_popcount(m) & 1];
   }
   int64_t size = off.back();
-  if (cmd == "br") {
-    pol.resize(size);
-    FILE* f = fopen(v[4], "rb");
-    if (!f || (int64_t)fread(pol.data(), 4, size, f) != size) { fprintf(stderr, "bad policy file\n"); return 1; }
+  auto read = [&](vector<float>& to, const char* path) {
+    to.resize(size);
+    FILE* f = fopen(path, "rb");
+    if (!f || (int64_t)fread(to.data(), 4, size, f) != size) { fprintf(stderr, "bad policy file\n"); exit(1); }
     fclose(f);
-    report();
+  };
+  if (cmd == "br") { read(pol, v[4]); report(); return 0; }
+  if (cmd == "vs" && c >= 6) {
+    read(pol, v[4]); read(avg, v[5]);
+    Vec r0, r1;
+    for (int h = 0; h < H[0]; h++) r0[h] = prior[0][h];
+    for (int h = 0; h < H[1]; h++) r1[h] = prior[1][h];
+    printf("{\"value\": %.6f}\n", versus(0, -1, 0, r0, r1));
     return 0;
   }
   if (c < 6) return 2;

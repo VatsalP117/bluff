@@ -89,8 +89,8 @@ def liar_value(g):
 
 
 @torch.no_grad()
-def evaluate_exact(net, n0, n1, tag="eval"):
-    """Exact exploitability of the network for a small dice configuration (0 = perfect play)."""
+def write_policy(net, n0, n1, path):
+    """Writes the network's full strategy for a small dice configuration in the solver's format."""
     B, n = (n0 + n1) * 6, (n0, n1)
     off, last, n_act, player = policy_layout(n0, n1)
     out = np.zeros(off[-1], np.float32)
@@ -114,8 +114,13 @@ def evaluate_exact(net, n0, n1, tag="eval"):
                 y = net(policy_tokens(rows.repeat(len(mm), 1), c(n[s]), c(n[1 - s]), hist, c(s)))[:, -1]
                 p = F.softmax(y[:, cols].double(), -1).cpu().numpy()
                 out[(off[mm][:, None] + np.arange(H * A)).ravel()] = p.ravel()
-    path = ROOT / f"runs/{tag}_{n0}{n1}.bin"
     out.tofile(path)
+
+
+def evaluate_exact(net, n0, n1, tag="eval"):
+    """Exact exploitability of the network for a small dice configuration (0 = perfect play)."""
+    path = ROOT / f"runs/{tag}_{n0}{n1}.bin"
+    write_policy(net, n0, n1, path)
     r = json.loads(subprocess.check_output([ROOT / "solver/bin/solve", "br", str(n0), str(n1), path]))
     path.unlink()
     return round(r["exploitability"], 4)

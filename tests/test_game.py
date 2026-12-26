@@ -64,3 +64,8 @@ def test_dealt_hands_use_the_shared_layout():
     for n in (1, 2, 3):
         dealt = {tuple(x) for x in deal(torch.full((5000,), n)).tolist()}
         assert dealt == {tuple(x) for x in hand_rows(n)}
+
+
+def test_equilibrium_against_itself_has_the_game_value(tmp_path):
+    solve("cfr", 1, 1, 2000, tmp_path / "s")
+    assert solve("vs", 1, 1, tmp_path / "s", tmp_path / "s")["value"] == pytest.approx(-1 / 9, abs=0.002)
