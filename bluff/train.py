@@ -156,6 +156,7 @@ def main():
     ema.load_state_dict(net.state_dict())
     po, qo = (torch.optim.Adam(m.parameters(), a.lr, betas=(0.9, 0.99), fused=DEV == "cuda") for m in (net, critic))
     G = a.games
+    amp = torch.autocast(DEV, torch.bfloat16, enabled=DEV == "cuda" and torch.cuda.get_device_capability()[0] >= 8)
     start = time.time()
     for it in range(1, a.iters + 1):
         # Progress follows the iteration count or the time budget, whichever is further along.
@@ -195,10 +196,12 @@ def main():
         L, old, A = legal[gi, t], g["logps"][gi, t], adv[gi, t]
         cw = (valid & (act != LIAR)).float()
         for _ in range(a.epochs):
-            lp = masked_logp(net(tk)[i, PREFIX - 1 + t], L)
+            with amp:
+                logits, qs = net(tk)[i, PREFIX - 1 + t], critic(ctk)[:, CP - 1 :]
+            lp = masked_logp(logits.float(), L)
             safe = torch.where(L, lp, 0)
             ploss = -(lp.exp() * (A - tau * safe - a.kl * (safe - old))).sum(-1).mean()
-            qv = critic(ctk)[:, CP - 1 :].gather(-1, taken)[..., 0]
+            qv = qs.float().gather(-1, taken)[..., 0]
             qloss = ((qv - target).square() * cw).sum() / cw.sum()
             for m, o, l in ((net, po, ploss), (critic, qo, qloss)):
                 o.zero_grad(set_to_none=True)
