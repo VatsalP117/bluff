@@ -144,6 +144,9 @@ def main():
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--eval21", action="store_true", help="also evaluate the 2v1 and 1v2 games at the end")
     ap.add_argument("--minutes", type=float, default=1e9)
+    ap.add_argument("--resume", help="run whose ema.npz to start from; the critic is refitted first")
+    ap.add_argument("--warmup", type=int, default=150, help="critic-only iterations after --resume")
+    ap.add_argument("--ema", type=float, default=0.998)
     a = ap.parse_args()
     run = ROOT / "runs" / a.name
     run.mkdir(parents=True, exist_ok=True)
@@ -153,7 +156,10 @@ def main():
     # Bigger rounds are harder, so they get more practice.
     configs = [c for c in CONFIGS for _ in range(sum(c) - 1)] if a.configs == "all" else [tuple(map(int, x)) for x in a.configs.split(",")]
     net, critic, ema = Net(a.d, a.layers).to(DEV), Net(a.d, 3, prefix=CP).to(DEV), Net(a.d, a.layers).to(DEV)
+    if a.resume:
+        net.load_state_dict({k: torch.tensor(v) for k, v in np.load(ROOT / "runs" / a.resume / "ema.npz").items()})
     ema.load_state_dict(net.state_dict())
+    best = 9.0
     po, qo = (torch.optim.Adam(m.parameters(), a.lr, betas=(0.9, 0.99), fused=DEV == "cuda") for m in (net, critic))
     G = a.games
     amp = torch.autocast(DEV, torch.bfloat16, enabled=DEV == "cuda" and torch.cuda.get_device_capability()[0] >= 8)
@@ -204,12 +210,14 @@ def main():
             qv = qs.float().gather(-1, taken)[..., 0]
             qloss = ((qv - target).square() * cw).sum() / cw.sum()
             for m, o, l in ((net, po, ploss), (critic, qo, qloss)):
+                if m is net and a.resume and it <= a.warmup:
+                    continue
                 o.zero_grad(set_to_none=True)
                 l.backward()
                 torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
                 o.step()
         with torch.no_grad():
-            decay = min(0.998, it / (it + 10))
+            decay = min(a.ema, it / (it + 10))
             for e, p in zip(ema.parameters(), net.parameters()):
                 e.lerp_(p, 1 - decay)
         stop = it == a.iters or (time.time() - start) / 60 > a.minutes
@@ -223,6 +231,9 @@ def main():
             if stop and a.eval21:
                 rec["expl21"], rec["expl12"] = evaluate_exact(ema, 2, 1, a.name), evaluate_exact(ema, 1, 2, a.name)
             save(ema, run / "ema.npz")
+            if rec["expl11"] < best:
+                best = rec["expl11"]
+                save(ema, run / "best.npz")
             log.write(json.dumps(rec) + "\n")
             log.flush()
             print(rec, flush=True)
