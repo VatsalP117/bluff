@@ -3,4 +3,4 @@ solver/bin/solve: solver/solve.cpp
 	clang++ -O3 -mcpu=native -std=c++17 -o $@ $<
 
 test: solver/bin/solve
-	uv run pytest -q
+	uv run python -m pytest -q

@@ -9,4 +9,4 @@ quantity, or keep the quantity and raise the face. Calling "liar" ends the round
 
 - `bluff/game.py`: rules, hands and the public-history indexing
 - `solver/solve.cpp`: exact CFR+ solver and exact best response (the yardstick)
-- `tests/`: `uv run pytest -q`
+- `tests/`: `uv run python -m pytest -q`
