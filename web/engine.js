@@ -75,8 +75,8 @@
       for (let i = 0; i < d; i++) x[i] = w["tok.weight"][token * d + i] + w["pos.weight"][pos * d + i];
       const resid = [];
       const mark = l => {
+        resid.push(x); // read before steering, so probes at this layer see the network's own state
         if (steer && steer.layer === l) { x = x.slice(); for (let i = 0; i < d; i++) x[i] += steer.vec[i]; }
-        resid.push(x);
       };
       mark(0);
       for (let l = 0; l < this.layers; l++) {

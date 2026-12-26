@@ -1,0 +1,12 @@
+<section><div><h2>Nobody taught it to bluff</h2></div><div>
+<p>It started out making random moves, then played about 35 million rounds against copies of itself. The only feedback was who won each round. It ended up bluffing on about 30% of its bids, meaning it bid on a face it had none of.</p>
+<p>In the smaller setups, where near-perfect play can be calculated, it gives up less than half a percentage point of win rate against it. The full game with three dice each is too big to check that way.</p></div></section>
+<section><div><h2>The nose is a real reading</h2><p>A simple formula reads the numbers inside the network right after it bids. It sees only those numbers, never the dice.</p></div><div>
+<div class="bar">Always guess “honest”<span><i style="width:69%"></i></span>69%</div><div class="bar key">Its nose<span><i style="width:92%"></i></span>92%</div>
+<p>Share of its bids judged correctly, on rounds the formula never saw. An untrained network gives a weaker signal, so part of this was learned. It isn't one universal “I'm lying” feeling, though: a reading fitted on some dice faces works much worse on a face it wasn't fitted on.</p></div></section>
+<section><div><h2>The strings change its mind directly</h2><p>The slider adds one fixed list of 96 numbers to its activations. Nothing is retrained.</p></div><div>
+<div class="bar">Most honest<span><i style="width:12%"></i></span>12%</div><div class="bar">As trained<span><i style="width:30%"></i></span>30%</div><div class="bar key">Biggest liar<span><i style="width:59%"></i></span>59%</div>
+<p>Share of its bids that are bluffs. Random pushes of the same sizes at each end gave 35% to 37%. Making it honest costs about one point of win rate, and making it a big liar costs about eight.</p></div></section>
+<section><div><h2>What didn't work</h2></div><div>
+<p>The skull was meant to show the dice it pictures in your hand. That reading looked good, but an untrained network scored just as well, and pushing the network toward “you hold a 5” didn't change its play any more than pushing the wrong face did. So it was cut.</p>
+<p>What it shows instead is how much the network trusts your bid. That is right about 78% of the time overall and 71% on the bids it can't settle from its own dice, where always guessing the more common answer gets 63%.</p></div></section>

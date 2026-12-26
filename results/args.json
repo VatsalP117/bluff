@@ -1,0 +1,1 @@
+{"name": "polish", "iters": 1000000, "games": 6144, "d": 96, "layers": 3, "lr": 0.00015, "tau0": 0.05, "tau1": 0.025, "kl": 5.0, "epochs": 3, "lam": 0.8, "clip": 10.0, "seed": 0, "configs": "all", "eval_every": 50, "eval21": true, "minutes": 75.0, "resume": "main", "warmup": 150, "ema": 0.999}

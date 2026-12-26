@@ -1,0 +1,57 @@
+[
+ {
+  "alpha": -1.0,
+  "bluff_rate": 0.124,
+  "nose_acc": 0.942,
+  "nose_auc": 0.938,
+  "nose_when_bluffing": 0.757,
+  "nose_when_honest": 0.107,
+  "trust_acc": 0.741,
+  "trust_acc_hard": 0.671,
+  "trust_auc_hard": 0.715
+ },
+ {
+  "alpha": -0.5,
+  "bluff_rate": 0.195,
+  "nose_acc": 0.944,
+  "nose_auc": 0.962,
+  "nose_when_bluffing": 0.796,
+  "nose_when_honest": 0.099,
+  "trust_acc": 0.778,
+  "trust_acc_hard": 0.704,
+  "trust_auc_hard": 0.75
+ },
+ {
+  "alpha": 0.0,
+  "bluff_rate": 0.31,
+  "nose_acc": 0.918,
+  "nose_auc": 0.95,
+  "nose_when_bluffing": 0.763,
+  "nose_when_honest": 0.103,
+  "trust_acc": 0.78,
+  "trust_acc_hard": 0.708,
+  "trust_auc_hard": 0.753
+ },
+ {
+  "alpha": 0.75,
+  "bluff_rate": 0.46,
+  "nose_acc": 0.875,
+  "nose_auc": 0.942,
+  "nose_when_bluffing": 0.732,
+  "nose_when_honest": 0.108,
+  "trust_acc": 0.729,
+  "trust_acc_hard": 0.633,
+  "trust_auc_hard": 0.735
+ },
+ {
+  "alpha": 1.5,
+  "bluff_rate": 0.596,
+  "nose_acc": 0.815,
+  "nose_auc": 0.927,
+  "nose_when_bluffing": 0.682,
+  "nose_when_honest": 0.104,
+  "trust_acc": 0.687,
+  "trust_acc_hard": 0.575,
+  "trust_auc_hard": 0.713
+ }
+]

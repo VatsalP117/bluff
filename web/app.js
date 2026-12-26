@@ -10,14 +10,17 @@
   const roll = n => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 6)).sort();
   const dot = (w, x) => { let s = w[x.length]; for (let i = 0; i < x.length; i++) s += w[i] * x[i]; return 1 / (1 + Math.exp(-s)); };
 
-  let nYou = 3, nIt = 3, you, it, starter = Math.random() < 0.5 ? 0 : 1, bids, turn, over, belief, nose, noses, open = true, wins = [0, 0], q = 1, f = 1, busy = 0, seat;
+  let nYou = 3, nIt = 3, you, it, starter = Math.random() < 0.5 ? 0 : 1, bids, turn, over, trust, judged, nose, noses, open = true, wins = [0, 0], q = 1, f = 1, busy = 0, seat;
   const last = () => (bids.length ? bids[bids.length - 1] : -1), total = () => nYou + nIt;
   const who = i => (starter + i) % 2; // 0 = you, 1 = the puppet
 
   // The slider adds a fixed direction to the network's activations. Nothing else about it changes.
-  const steer = () => { const a = +$("honesty").value * M.steer.max; return a ? { layer: M.steer.layer, vec: M.steer.dir.map(v => v * a) } : null; };
+  const strength = () => { const v = +$("honesty").value; return v > 0 ? v * 1.5 : v; };
+  const rate = a => { const R = M.steer.rates, i = Math.min(R.length - 2, R.findLastIndex(r => r[0] <= a)); return R[i][1] + ((a - R[i][0]) / (R[i + 1][0] - R[i][0])) * (R[i + 1][1] - R[i][1]); };
+  const steer = () => { const a = strength(); return a ? { layer: M.steer.layer, vec: M.steer.dir.map(v => v * a) } : null; };
   function rebuild() { seat = new B.Seat(net, it, nYou, starter === 1 ? 0 : 1, steer()); bids.forEach(b => seat.see(b)); }
-  function think() { const x = seat.resid[M.belief.layer]; belief = M.belief.w[nYou - 1].map(w => dot(w, x)); }
+  // Its trust in the bid it is facing, read from the network's activations.
+  function think() { judged = last(); trust = judged < 0 ? null : dot(M.trust.w, seat.resid[M.trust.layer]); }
 
   function deal() {
     you = roll(nYou); it = roll(nIt); bids = []; noses = []; over = null; nose = 0; turn = starter; busy++;
@@ -33,7 +36,7 @@
     if (!B.isLegal(a, last(), total())) a = p.indexOf(Math.max(...p));
     if (a === B.LIAR) return call(1);
     seat.see(a); bids.push(a);
-    nose = dot(M.bluff.w, seat.resid[M.bluff.layer]);
+    nose = dot(M.nose.w, seat.resid[M.nose.layer]);
     noses[bids.length - 1] = nose;
     turn = 0; suggest(); draw();
   }
@@ -79,11 +82,13 @@
     $("liar").disabled = !mineTurn || !bids.length;
     $("next").hidden = !over; $("controls").style.display = over ? "none" : "grid";
     if (over) $("next").textContent = over.match ? "New match" : "Next round";
-    // Its head. Bigger and brighter means more sure that you hold that face.
-    $("mind").innerHTML = belief.map((p, i) => {
-      const cx = 144 + (i % 3) * 72, cy = i < 3 ? 104 : 164, s = 20 + 24 * p;
-      return `<g opacity="${0.25 + 0.75 * p}">${dieSVG(i + 1, cx - s / 2, cy - s / 2, s, p > 0.6 ? "#ffd23f" : "#fff6e4")}</g><text x="${cx}" y="${cy + 35}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff6e4">${pct(p)}</text>`;
-    }).join("");
+    // Its head: the bid you made, and how much it believes you.
+    if (trust === null) $("mind").innerHTML = `<text x="214" y="150" text-anchor="middle" font-size="19" font-weight="800" fill="#fff6e4">No bid to judge yet</text>`;
+    else {
+      const n = B.quantity(judged), w = Math.min(34, 200 / n - 5), x0 = 214 - (n * (w + 5) - 5) / 2;
+      $("mind").innerHTML = Array.from({ length: n }, (_, i) => dieSVG(B.face(judged), x0 + i * (w + 5), 82, w)).join("") +
+        `<text x="214" y="158" text-anchor="middle" font-size="34" font-family="Bowlby One,Impact,sans-serif" fill="${trust < 0.5 ? "#ffd23f" : "#fff6e4"}">${pct(trust)}</text><text x="214" y="184" text-anchor="middle" font-size="16" font-weight="800" fill="#fff6e4">sure that's true</text>`;
+    }
     $("lid").setAttribute("opacity", open ? 0 : 1); $("mind").setAttribute("opacity", open ? 1 : 0);
     const showNose = open && nose > 0, len = 34 + (showNose ? nose * 250 : 0);
     $("nose").setAttribute("width", len); $("noseTip").setAttribute("cx", 318 + len);
@@ -101,6 +106,7 @@
     $("log").innerHTML = bids.map((x, i) => `<li><span class="lab">${who(i) ? "It" : "You"}</span><span>${words(x)}${who(i) && over ? `: ${B.count(it, B.face(x)) ? `had ${NUM[B.count(it, B.face(x))]}` : "<b>pure bluff</b>"}, nose said ${pct(noses[i])}` : ""}</span></li>`).join("");
   }
 
+  const label = () => ($("hv").textContent = `Bluffs on about ${pct(rate(strength()))} of its bids`);
   $("less").onclick = () => { q--; draw(); };
   $("more").onclick = () => { q++; draw(); };
   $("faces").onclick = e => { const x = e.target.closest("button"); if (x && !x.disabled) { f = +x.dataset.f; draw(); $("faces").children[f - 1].focus(); } };
@@ -108,9 +114,10 @@
   $("liar").onclick = () => call(0);
   $("next").onclick = next;
   $("peek").onclick = () => { open = !open; $("peek").setAttribute("aria-pressed", open); $("peek").textContent = open ? "Cover its head" : "Open its head"; draw(); };
-  $("honesty").oninput = e => {
-    const v = +e.target.value; $("hv").textContent = v ? (v < 0 ? "Honest " : "Liar ") + pct(Math.abs(v)) : "As trained";
-    if (!over) { rebuild(); if (turn === 1 || !bids.length) think(); draw(); }
+  $("honesty").oninput = () => {
+    label();
+    if (!over) { rebuild(); if (turn === 1) think(); draw(); }
   };
+  label();
   deal();
 }

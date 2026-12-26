@@ -1,12 +1,8 @@
 # Status (2026-12-26)
 
-- Working and tested: rules, exact solver, browser engine (matches the Python model to under 1e-6).
-- `bluff/train.py` learns on 1v1 but has not been shown to converge. Best 1v1 exploitability so far is about
-  0.18 after a one-minute run (perfect play is 0). The nine-setup run was stopped at iteration 240.
-- `bluff/mind.py` (belief probes, bluff probe, steering) is written but has never completed a run.
+The demo works end to end: trained brain, nose, trust readout, honesty slider, browser page. See README for results.
 
-Next:
-1. Train on Colab (the PyTorch port is done and tested). No heavy jobs on the Mac.
-   Reuse the polling in `../mantis/scripts/colab_poll_and_train.py`; always stop the session afterwards.
-2. Gate: low exploitability on 1v1 and 2v1, and bluffing that emerges without being rewarded.
-3. Mind-reading results, then the demo page: a full match, the live belief view and the honesty slider.
+Training lesson: with the entropy bonus below about 0.05, a learning rate of 5e-4 made play worse (0.018 back up to 0.06).
+The final weights came from resuming at 1.5e-4 with a stronger KL leash.
+
+Possible next steps: a write-up for the site, putting the page on the site, stronger training on 1v2 and larger setups.

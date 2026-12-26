@@ -58,15 +58,16 @@ class Net(nn.Module):
 
     def forward(self, tokens, steer=None, resid=None):
         """steer: (layer, vector) added to the residual stream after that many blocks.
-        resid: optional list that receives the residual stream after the embedding and each block."""
+        resid: optional list that receives the residual stream after the embedding and each block, read before any steering
+        at that layer, so a probe there reports the network's own state rather than the push."""
         x = self.tok(tokens) + self.pos.weight[: tokens.shape[1]]
         for l in range(len(self.blocks) + 1):
             if l:
                 x = self.blocks[l - 1](x)
-            if steer is not None and steer[0] == l:
-                x = x + steer[1]
             if resid is not None:
                 resid.append(x)
+            if steer is not None and steer[0] == l:
+                x = x + steer[1]
         return self.head(self.norm(x))
 
 
