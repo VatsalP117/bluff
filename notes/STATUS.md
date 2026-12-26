@@ -6,7 +6,7 @@
 - `bluff/mind.py` (belief probes, bluff probe, steering) is written but has never completed a run.
 
 Next:
-1. Port model, trainer and mind.py from MLX to PyTorch, and train on Colab. No heavy jobs on the Mac.
+1. Train on Colab (the PyTorch port is done and tested). No heavy jobs on the Mac.
    Reuse the polling in `../mantis/scripts/colab_poll_and_train.py`; always stop the session afterwards.
 2. Gate: low exploitability on 1v1 and 2v1, and bluffing that emerges without being rewarded.
 3. Mind-reading results, then the demo page: a full match, the live belief view and the honesty slider.

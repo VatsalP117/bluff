@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
 const B = require("../web/engine.js"), web = f => JSON.parse(fs.readFileSync(path.join(__dirname, "../web", f)));
 
-test("policy and residuals match MLX", () => {
+test("policy and residuals match PyTorch", () => {
   const m = web("model.json"), net = new B.Net(m.meta, m.weights);
   let worst = 0;
   for (const c of web("parity.json")) {

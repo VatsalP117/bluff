@@ -14,40 +14,37 @@ import json
 import sys
 import warnings
 
-import mlx.core as mx
-import mlx.nn as nn
 import numpy as np
+import torch
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .export import load
+from . import model
 from .game import LIAR, hand_rows, hands
-from .model import PREFIX, Net, policy_tokens
-from .train import LEGAL, ROOT, masked_logp, play
+from .model import PREFIX, Net
+from .train import CONFIGS, DEV, ROOT, play
+from .train import LEGAL as LEGAL_T
 
 warnings.filterwarnings("ignore")
-ALL = np.array([[i, j] for i in (1, 2, 3) for j in (1, 2, 3)])
+LEGAL = LEGAL_T.cpu().numpy()
 
 
-def forward(net, tk, steer=None, chunk=4096):
-    """Residuals [layers+1, N, T, d] and logits, optionally steered at (layer, vector)."""
+def policy_tokens(own, n_own, n_opp, bids, seat):
+    t = lambda x: torch.as_tensor(np.broadcast_to(x, len(own)).copy() if np.ndim(x) < 2 else x)
+    return model.policy_tokens(t(own), t(n_own), t(n_opp), t(bids), t(seat)).numpy()
+
+
+@torch.no_grad()
+def forward(net, tk, chunk=8192):
+    """Residuals [layers+1, N, T, d] and logits, as numpy."""
     R, Y = [], []
     for i in range(0, len(tk), chunk):
-        t = mx.array(tk[i : i + chunk])
-        x = net.tok(t) + net.pos(mx.arange(t.shape[1]))
-        rs = []
-        for l in range(len(net.blocks) + 1):
-            if l:
-                x = net.blocks[l - 1](x)
-            if steer and steer[0] == l:
-                x = x + mx.array(steer[1])
-            rs.append(x)
-        y = net.head(net.norm(x))
-        mx.eval(rs, y)
-        R.append(np.stack([np.array(r) for r in rs]))
-        Y.append(np.array(y))
+        r = []
+        Y.append(net(torch.as_tensor(tk[i : i + chunk], device=DEV), resid=r).cpu().numpy())
+        R.append(torch.stack(r).cpu().numpy())
     return np.concatenate(R, 1), np.concatenate(Y)
 
 
@@ -56,7 +53,7 @@ def collect(net, g):
     T = g["T"]
     out = []
     for s in (0, 1):
-        tk = policy_tokens(g["dice"][s], g["cfg"][:, s], g["cfg"][:, 1 - s], g["bids"][:, : T - 1], np.full(len(g["r0"]), s))
+        tk = policy_tokens(g["dice"][:, s], g["cfg"][:, s], g["cfg"][:, 1 - s], g["bids"][:, : T - 1], np.full(len(g["r0"]), s))
         out.append(tk)
     return out
 
@@ -105,48 +102,26 @@ def bayes(net, g, rows):
     return out
 
 
-def duel(net, steer, rng, G):
-    """Steered copy against the plain network, alternating seats. Returns win rate and bluff rate of the steered copy."""
-    cfg = ALL[rng.integers(len(ALL), size=G)]
-    from .train import deal
-
-    dice = [deal(rng, cfg[:, 0]), deal(rng, cfg[:, 1])]
-    who = np.arange(G) % 2  # seat of the steered copy
-    bids = np.zeros((G, 40), np.int64)
-    last, live, t = np.full(G, -1), np.arange(G), 0
-    winner = np.zeros(G, int)
-    nb = nbl = 0
-    while len(live):
-        s = t % 2
-        for is_steered in (True, False):
-            idx = live[(who[live] == s) == is_steered]
-            if not len(idx):
-                continue
-            tk = policy_tokens(dice[s][idx], cfg[idx, s], cfg[idx, 1 - s], bids[idx, :t], np.full(len(idx), s))
-            _, y = forward(net, tk, steer if is_steered else None)
-            lp = np.array(masked_logp(mx.array(y[:, -1]), mx.array(LEGAL[cfg[idx].sum(1), last[idx] + 1])))
-            a = (lp + rng.gumbel(size=lp.shape)).argmax(1)
-            call, bid = idx[a == LIAR], idx[a != LIAR]
-            q, f = last[call] // 6 + 1, last[call] % 6 + 1
-            true = sum((dice[k][call] == f[:, None]).sum(1) for k in (0, 1)) >= q
-            winner[call] = np.where(true, 1 - s, s)
-            last[call] = -2
-            b = a[a != LIAR]
-            bids[bid, t], last[bid] = b, b
-            if is_steered:
-                nb += len(b)
-                nbl += (~(dice[s][bid] == (b % 6 + 1)[:, None]).any(1)).sum()
-        live = live[last[live] != -2]
-        t += 1
-    return float((winner == who).mean()), float(nbl / nb)
+def duel(net, steer, G, seed=9):
+    """Steered copy against the plain network, half the rounds in each seat.
+    Returns the steered copy's win rate and bluff rate."""
+    torch.manual_seed(seed)
+    wins = bids = lies = 0
+    for seat in (0, 1):
+        g = play(net, G // 2, CONFIGS, steer=(steer, None) if seat == 0 else (None, steer))
+        wins += ((g["r0"] > 0) == (seat == 0)).sum().item()
+        act = g["acts"][:, seat::2]
+        bid = (act >= 0) & (act != LIAR)
+        lies += (~(g["dice"][:, None, seat] == (act % 6 + 1)[..., None]).any(-1) & bid).sum().item()
+        bids += bid.sum().item()
+    return wins / G, lies / bids
 
 
 def main(name, G=16000):
     net, a = load(name)
-    fresh = Net(a["d"], a["layers"])
-    mx.eval(fresh.parameters())
-    rng = np.random.default_rng(123)
-    g = play(net, rng, G, ALL)
+    torch.manual_seed(123)
+    fresh = Net(a["d"], a["layers"]).to(DEV)
+    g = {k: v.cpu().numpy() if torch.is_tensor(v) else v for k, v in play(net, G, CONFIGS).items()}
     tks = collect(net, g)
     L = a["layers"] + 1
     res = {}
@@ -155,8 +130,8 @@ def main(name, G=16000):
     dec = [(i, j % 2, j) for i, j in zip(k, t)]
     kd, sd, td = (np.array(z) for z in zip(*dec))
     act = g["acts"][k, t]
-    own = np.where((sd == 0)[:, None], g["dice"][0][kd], g["dice"][1][kd])
-    opp = np.where((sd == 0)[:, None], g["dice"][1][kd], g["dice"][0][kd])
+    own = np.where((sd == 0)[:, None], g["dice"][kd, 0], g["dice"][kd, 1])
+    opp = np.where((sd == 0)[:, None], g["dice"][kd, 1], g["dice"][kd, 0])
     n_opp = g["cfg"][kd, 1 - sd]
     isbid = act != LIAR
     bluff = ~(own == (act % 6 + 1)[:, None]).any(1)
@@ -218,7 +193,7 @@ def main(name, G=16000):
 
     # 3. Steering: difference of means at the moment of decision, bluffs minus honest bids.
     res["steer"] = {}
-    G2 = 6000
+    G2 = min(40000, 3 * G)
     dirs = {}
     for l in range(1, L):
         v = before[l][tr][bluff[tr]].mean(0) - before[l][tr][~bluff[tr]].mean(0)
@@ -228,8 +203,8 @@ def main(name, G=16000):
     alphas = [-0.6, -0.3, 0, 0.3, 0.6]
     for l in dirs:
         r = (rand / np.linalg.norm(rand) * np.linalg.norm(dirs[l])).astype(np.float32)
-        res["steer"][l] = dict(alpha=alphas, bluff_dir=[duel(net, (l, dirs[l] * x), np.random.default_rng(9), G2) for x in alphas],
-                               random_dir=[duel(net, (l, r * x), np.random.default_rng(9), G2) for x in alphas])
+        res["steer"][l] = dict(alpha=alphas, bluff_dir=[duel(net, (l, torch.tensor(dirs[l] * x, device=DEV)), G2) for x in alphas],
+                               random_dir=[duel(net, (l, torch.tensor(r * x, device=DEV)), G2) for x in alphas])
     (ROOT / "runs" / name / "mind.json").write_text(json.dumps(res, indent=1))
     np.savez(ROOT / "runs" / name / "mind.npz", belief=np.array([[keep[bl, n, f] for f in range(6)] for n in (1, 2, 3)]), bluff=raw(final),
              **{f"dir{l}": d for l, d in dirs.items()})

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 
 from bluff.game import LIAR, bid_index, bid_true, hand_rows, hands, legal_mask, policy_layout
 
@@ -61,5 +62,5 @@ def test_dealt_hands_use_the_shared_layout():
     from bluff.train import deal
 
     for n in (1, 2, 3):
-        dealt = {tuple(x) for x in deal(np.random.default_rng(0), np.full(5000, n))}
+        dealt = {tuple(x) for x in deal(torch.full((5000,), n)).tolist()}
         assert dealt == {tuple(x) for x in hand_rows(n)}

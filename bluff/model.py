@@ -7,9 +7,9 @@ but exists only during training and shares no weights with the policy.
 Policy sequence: [counts] [die] [die] [die] [bid 0] [bid 1] ...
 The decision after t bids is read at position PREFIX - 1 + t.
 """
-import mlx.core as mx
-import mlx.nn as nn
-import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
 from .game import MAX_BIDS, MAX_DICE, N_ACTIONS
 
@@ -19,49 +19,59 @@ COUNTS, DIE, ODIE, MINE, THEIRS = 0, 9, 16, 23, 23 + MAX_BIDS
 VOCAB = 23 + 2 * MAX_BIDS
 
 
+class RMSNorm(nn.Module):
+    def __init__(self, d):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(d))
+
+    def forward(self, x):
+        return x * self.weight * (x.square().mean(-1, keepdim=True) + 1e-5).rsqrt()
+
+
 class Block(nn.Module):
     def __init__(self, d, heads):
         super().__init__()
         self.heads = heads
-        self.n1, self.n2 = nn.RMSNorm(d), nn.RMSNorm(d)
+        self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
         self.qkv = nn.Linear(d, 3 * d, bias=False)
         self.out = nn.Linear(d, d, bias=False)
         self.up, self.down = nn.Linear(d, 4 * d), nn.Linear(4 * d, d)
 
-    def __call__(self, x):
+    def forward(self, x):
         n, t, d = x.shape
-        q, k, v = (a.reshape(n, t, self.heads, -1).transpose(0, 2, 1, 3) for a in mx.split(self.qkv(self.n1(x)), 3, -1))
-        a = mx.fast.scaled_dot_product_attention(q, k, v, scale=(d // self.heads) ** -0.5, mask="causal")
-        x = x + self.out(a.transpose(0, 2, 1, 3).reshape(n, t, d))
-        return x + self.down(nn.gelu_approx(self.up(self.n2(x))))
+        q, k, v = (a.view(n, t, self.heads, -1).transpose(1, 2) for a in self.qkv(self.n1(x)).chunk(3, -1))
+        a = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        x = x + self.out(a.transpose(1, 2).reshape(n, t, d))
+        return x + self.down(F.gelu(self.up(self.n2(x)), approximate="tanh"))
 
 
 class Net(nn.Module):
     def __init__(self, d=128, layers=4, heads=4, prefix=PREFIX):
         super().__init__()
-        self.prefix = prefix
         self.tok = nn.Embedding(VOCAB, d)
         self.pos = nn.Embedding(prefix + MAX_BIDS, d)
-        self.blocks = [Block(d, heads) for _ in range(layers)]
-        self.norm = nn.RMSNorm(d)
+        nn.init.normal_(self.tok.weight, std=d**-0.5)
+        nn.init.normal_(self.pos.weight, std=d**-0.5)
+        self.blocks = nn.ModuleList(Block(d, heads) for _ in range(layers))
+        self.norm = RMSNorm(d)
         self.head = nn.Linear(d, N_ACTIONS)
 
-    def __call__(self, tokens, return_resid=False):
-        x = self.tok(tokens) + self.pos(mx.arange(tokens.shape[1]))
-        resid = [x]
-        for b in self.blocks:
-            x = b(x)
-            resid.append(x)
-        y = self.head(self.norm(x))
-        return (y, resid) if return_resid else y
+    def forward(self, tokens, steer=None, resid=None):
+        """steer: (layer, vector) added to the residual stream after that many blocks.
+        resid: optional list that receives the residual stream after the embedding and each block."""
+        x = self.tok(tokens) + self.pos.weight[: tokens.shape[1]]
+        for l in range(len(self.blocks) + 1):
+            if l:
+                x = self.blocks[l - 1](x)
+            if steer is not None and steer[0] == l:
+                x = x + steer[1]
+            if resid is not None:
+                resid.append(x)
+        return self.head(self.norm(x))
 
 
 def policy_tokens(own, n_own, n_opp, bids, seat):
-    """own: [N,3] faces in ascending order, then 0 for missing dice; bids: [N,T] indices (any value where padded); seat: 0 if this player opened."""
-    N, T = bids.shape
-    out = np.empty((N, PREFIX + T), np.int32)
-    out[:, 0] = COUNTS + (n_own - 1) * 3 + n_opp - 1
-    out[:, 1:PREFIX] = DIE + own
-    mine = (np.arange(T)[None] % 2) == np.asarray(seat).reshape(-1, 1)
-    out[:, PREFIX:] = np.where(mine, MINE, THEIRS) + bids
-    return out
+    """own: [N,3] faces in ascending order, then 0 for missing dice; bids: [N,T] (any value where padded);
+    seat: [N], 0 if this player opened."""
+    mine = (torch.arange(bids.shape[1], device=bids.device)[None] % 2) == seat[:, None]
+    return torch.cat([(COUNTS + (n_own - 1) * 3 + n_opp - 1)[:, None], DIE + own, torch.where(mine, MINE, THEIRS) + bids], 1)
