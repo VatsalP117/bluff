@@ -1,5 +1,7 @@
 # Bluff
 
+Play it: https://bluff.vatsalp.com
+
 A 350,000-parameter transformer that learned Liar's Dice purely by playing itself, and a page where you
 play against it while reading its mind. It is drawn as a puppet: its nose grows when an internal
 "I'm bluffing" signal fires (hidden until you switch it on), its glass skull shows how much it trusts your bid, and a slider pushes its
@@ -35,3 +37,5 @@ Rules: two players, 1 to 3 dice each, six faces, no wild ones.
     uv run python -m bluff.export polish
     uv run python web/build.py polish
     make test && node scripts/check_page.js
+
+To put a new build live: `cd web/dist && vercel deploy --prod` (Vercel project `bluff`).

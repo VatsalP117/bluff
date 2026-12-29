@@ -3,6 +3,7 @@
 Needs web/model.json (from bluff.export) and runs/RUN/{causal.json,readouts.npz} (from bluff.causal, bluff.readouts).
 """
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -22,6 +23,6 @@ for mark, text in (("/*ENGINE*/", (W / "engine.js").read_text()), ("/*DATA*/", "
                    ("<!--FINDINGS-->", findings.read_text() if findings.exists() else "")):
     assert mark in html
     html = html.replace(mark, text)
-(W / "dist").mkdir(exist_ok=True)
+shutil.copytree(W / "public", W / "dist", dirs_exist_ok=True)
 (W / "dist/index.html").write_text(html)
 print(f"{len(html) / 1e6:.2f} MB")
